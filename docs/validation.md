@@ -9,8 +9,12 @@
 | Real process kill and restart | Passed | Persistent H2, `WRITE_DELAY=0` |
 | HTTP smoke checks | Passed | Health, served demo page, checkout replay, Pay replay, input validation |
 | Browser script syntax | Passed | Node syntax check |
-| PostgreSQL database suite | Not run here | PostgreSQL/Docker unavailable in execution environment |
+| PostgreSQL database suite | 19 passed, 0 failures, 0 errors | PostgreSQL 16 (`postgres:16` in Docker), disposable database via `TEST_DB_URL`; run by Claude on 16 Dec 2026 |
+| Process-kill drill on PostgreSQL | Not run | The drill script uses persistent H2 |
 | Visual/browser interaction test | Not run | HTTP serving and script syntax checked; no rendered-browser claim |
+
+## Re-run after code reformatting (16 Dec 2026)
+The Java sources were reformatted with google-java-format (AOSP style; layout only, no logic change) and a Maven wrapper was added. Afterwards, by Claude: 19/19 scenarios passed on H2 and on PostgreSQL 16, `start-demo.sh` built and started the app from a clean checkout, and `scripts/restart_smoke_test.py` passed.
 
 ## Automated scenarios
 
@@ -43,14 +47,8 @@ The restarted application recovered the original payment and produced exactly on
 Run again with:
 
 ```bash
-mvn package
+./mvnw package
 python scripts/restart_smoke_test.py
-```
-
-Or use the supplied runnable JAR:
-
-```bash
-python scripts/restart_smoke_test.py runnable/resilient-payments-0.1.0.jar
 ```
 
 ## Issue found and corrected
@@ -59,6 +57,6 @@ The first forced-kill drill failed because recently committed H2 state was not r
 
 ## Limits
 
-These checks establish the demonstrated local behaviour. They do not establish production throughput, availability, real payment-provider guarantees, SQS delivery behaviour, automatic refunds, or PostgreSQL-specific locking/durability behaviour.
+These checks establish the demonstrated local behaviour. They do not establish production throughput, availability, real payment-provider guarantees, SQS delivery behaviour, automatic refunds, or PostgreSQL durability under a process kill. The automated scenarios, including the concurrency ones, have passed on PostgreSQL 16; that is a test-suite result, not a load or failure-injection result.
 
 The fake provider commits in a separate database transaction but lives in the same application and database server. A real provider failure boundary must be tested over a separate network/process when that integration is implemented.

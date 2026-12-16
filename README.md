@@ -4,13 +4,13 @@
 
 Java 17 · Spring Boot · SQL transactions · Idempotency · Transactional outbox · Recovery workers
 
-**Stage:** private development prototype. No real payments, card data, AWS deployment or production readiness claim.
+**Stage:** local prototype for learning and interview discussion. No real payments, card data, AWS deployment or production readiness claim.
 
 ## Reading guide
 
 - **Understand the design:** start with the business rules, architecture and payment flows below.
 - **Try it locally:** jump to [Run locally](#run-locally) and [Demonstrate the recovery flow](#demonstrate-the-recovery-flow).
-- **Assess the evidence:** read [Validation](#validation) and [What remains before public portfolio release](#what-remains-before-public-portfolio-release).
+- **Assess the evidence:** read [Validation](#validation) and [Possible next steps](#possible-next-steps).
 
 ## Why this project exists
 
@@ -173,22 +173,18 @@ The local dispatcher and consumer currently share a database transaction. A sepa
 
 ## Run locally
 
-Use a **Java 17+ JDK** and **Maven 3.6.3+**. The default uses a persistent H2 database, so Docker is optional.
+Use a **Java 17+ JDK**. Maven is not needed: the Maven wrapper downloads it on first use. The default uses a persistent H2 database, so Docker is optional.
+
+Quickest start: run `start-demo.cmd` on Windows or `./start-demo.sh` on macOS/Linux. It builds the application on first run, then starts it.
+
+Or run the steps yourself:
 
 ```bash
-mvn test
-mvn spring-boot:run
+./mvnw test             # Windows: mvnw.cmd test
+./mvnw spring-boot:run  # Windows: mvnw.cmd spring-boot:run
 ```
 
 Open http://localhost:8080 for the demo and http://localhost:8080/actuator/health for health.
-
-The downloadable package also includes a prebuilt JAR. For the fastest first demo, use Java 17+ and run:
-
-```bash
-java -jar runnable/resilient-payments-0.1.0.jar
-```
-
-On Windows you can also run `start-demo.cmd`. The generated JAR is excluded from Git; the Maven source remains the canonical project.
 
 The database is saved under `data/`. Stop the application before deleting that folder to reset the local demo. Tests use an isolated in-memory database and do not modify this data.
 
@@ -201,7 +197,7 @@ export DB_PASSWORD='your-local-development-password'
 docker compose up -d
 export DB_URL='jdbc:postgresql://localhost:5432/payments'
 export DB_USER='payments'
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 PowerShell equivalents:
@@ -211,7 +207,7 @@ $env:DB_PASSWORD = 'your-local-development-password'
 docker compose up -d
 $env:DB_URL = 'jdbc:postgresql://localhost:5432/payments'
 $env:DB_USER = 'payments'
-mvn spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
 The schema is initialised on startup using `CREATE TABLE IF NOT EXISTS`; versioned migrations will be added before AWS deployment.
@@ -265,48 +261,45 @@ The four-hour expiry, simultaneous callbacks, rollback and technical-failure DLQ
 
 | Executed check | Result |
 |---|---|
-| Automated H2 scenarios | **19 passed; 0 failures; 0 errors** |
+| Automated scenarios on H2 | **19 passed; 0 failures; 0 errors** |
+| Same automated scenarios on PostgreSQL 16 | **19 passed; 0 failures; 0 errors** (16 Dec 2026, disposable Docker database) |
 | Forced process kill and recovery | Passed with persistent H2 and immediate writes |
 | HTTP health, request replay and input validation | Passed |
 | Demo serving and JavaScript syntax | Passed |
 | Rendered browser interaction testing | Not performed |
-| PostgreSQL-specific integration and restart tests | Pending |
+| Process-kill drill on PostgreSQL | Not run |
 
-Run `mvn test` for failure, idempotency, inventory and concurrency scenarios. See [validation.md](docs/validation.md) for actual results and their limits, and [the test source](src/test/java/dev/saquib/payments/PaymentScenariosTest.java).
+Run `./mvnw test` for failure, idempotency, inventory and concurrency scenarios. See [validation.md](docs/validation.md) for actual results and their limits, and [the test source](src/test/java/dev/saquib/payments/PaymentScenariosTest.java).
 
 Run the process-restart drill after building:
 
 ```bash
-mvn package
+./mvnw package
 python scripts/restart_smoke_test.py
 ```
 
-Or use the supplied application:
+To run the same database scenarios against a **dedicated, disposable PostgreSQL test database**, set `TEST_DB_URL`, `TEST_DB_USER`, and `TEST_DB_PASSWORD`, then run `./mvnw test`. The tests delete their application tables' contents. Never point those variables at a database containing data you need.
 
-```bash
-python scripts/restart_smoke_test.py runnable/resilient-payments-0.1.0.jar
-```
+The optional `portable-compiler` Maven profile uses the Eclipse compiler for an environment with a Java runtime but no `javac`; normal local development should use a JDK and `./mvnw test`.
 
-To run the same database scenarios against a **dedicated, disposable PostgreSQL test database**, set `TEST_DB_URL`, `TEST_DB_USER`, and `TEST_DB_PASSWORD`, then run `mvn test`. The tests delete their application tables' contents. Never point those variables at a database containing data you need.
+## Possible next steps
 
-The optional `portable-compiler` Maven profile uses the Eclipse compiler for an environment with a Java runtime but no `javac`; normal local development should use a JDK and plain `mvn test`.
-
-## What remains before public portfolio release
+Not implemented. Listed so the prototype's limits are clear.
 
 | Stage | Planned additions | Evidence to produce |
 |---|---|---|
-| Database and build hardening | PostgreSQL validation, migrations, CI and dependency review | Repeatable builds and database failure tests |
+| Database and build hardening | PostgreSQL restart drill, migrations, CI and dependency review | Repeatable builds and database failure tests |
 | Distributed boundaries | Separate provider process, queue delivery and service boundaries | Redelivery and network-failure drills |
 | Security | Customer authorization, secrets handling and signed callbacks | Access-control and callback-verification tests |
 | AWS deployment | Networking, load balancing, compute, database and scaling | Deployment diagrams, infrastructure code and cost estimates |
 | Operations | Metrics, tracing, alarms and runbooks | Observable failure drills and recovery evidence |
 | Financial completion | Idempotent refund execution and reconciliation | Refund retry and recovery tests |
 
-ECS/Fargate, ALB, RDS/PostgreSQL and SQS are **candidate components**, not currently deployed infrastructure or final decisions. Service choices and costs will be evaluated as prerequisites are completed.
+ECS/Fargate, ALB, RDS/PostgreSQL and SQS are **candidate components**, not currently deployed infrastructure or final decisions. Service choices and costs have not been evaluated.
 
-The remaining release work includes:
+In more detail:
 
-- PostgreSQL execution of the integration suite and the restart drill.
+- PostgreSQL execution of the process-kill drill.
 - Authentication, per-customer authorization and signed provider callbacks.
 - Real provider contract: lookup guarantees, idempotency retention, timeout/cancellation behaviour.
 - Automatic refunds with their own idempotency and reconciliation lifecycle.

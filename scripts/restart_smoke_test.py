@@ -1,7 +1,7 @@
 """Run a real restart drill against a disposable persistent H2 database.
 
 Requires Python 3 and Java 17+. Usage:
-    python scripts/restart_smoke_test.py [path-to-runnable-jar]
+    python scripts/restart_smoke_test.py [path-to-jar]
 No real payments or permanent demo data are used.
 """
 import json
@@ -17,7 +17,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 JAR = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "target/resilient-payments-0.1.0.jar"
 if not JAR.exists():
-    raise SystemExit("Build first with mvn package, or supply the runnable JAR path.")
+    raise SystemExit("Build first with ./mvnw package (mvnw.cmd package on Windows), or supply a JAR path.")
 with socket.socket() as probe:
     probe.bind(("127.0.0.1", 0))
     PORT = probe.getsockname()[1]
